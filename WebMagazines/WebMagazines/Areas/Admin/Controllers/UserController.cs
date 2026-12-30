@@ -176,14 +176,14 @@ namespace WebMagazines.Areas.Admin.Controllers
             if (await _userManager.IsLockedOutAsync(user))
             {
                 await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow);
-                return Json(new { success = true, message = "User unlocked successfully!" });
+                return Json(new { success = true, message = "User locked successfully" });
             }else
             {
                 await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddDays(1000));
-                return Json(new { success = true, message = "User locked successfully!" });
+                return Json(new { success = true, message = "User unlocked successfully" });
 
             }
-            //return Json(new { data = user });
+            
         }
 
         #endregion
