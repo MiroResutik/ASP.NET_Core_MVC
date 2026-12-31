@@ -45,16 +45,20 @@ namespace WebMagazines.Business.Services
         // Clear shopping cart
         public async Task ClearCartAsync(string userId)
         {
+            if (string.IsNullOrWhiteSpace(userId))
+                return;
+
             var cartItems = await _context.ShoppingCarts
                 .Include(u => u.Product)
                 .Where(u => u.ApplicationUserId == userId)
                 .ToListAsync();
-            // Chceck whetere there are any items in this perticular cart
-            if(cartItems.Any())
+
+            // Check whether there are any items in this particular cart
+            if (cartItems.Any())
             {
-                // Remove items form the cart
+                // Remove items from the cart
                 _context.ShoppingCarts.RemoveRange(cartItems);
-                _context.SaveChangesAsync();
+                await _context.SaveChangesAsync();
             }
         }
 

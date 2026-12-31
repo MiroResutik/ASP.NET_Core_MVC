@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Stripe;
 using Stripe.Checkout;
 using Stripe.Climate;
 using System;
@@ -24,9 +25,68 @@ namespace WebMagazines.Business.Services
             _db = db;
         }
 
-        public Task<bool> CancelOrderWithRefundAsync(int orderId)
+        public async Task<bool> CancelOrderWithRefundAsync(int orderId)
         {
-            throw new NotImplementedException();
+            // Retrieve order based on order ID
+            var order = await _db.OrderHeaders.FindAsync(orderId);
+
+            // Check if order is null
+            if (order == null)
+            {
+                throw new KeyNotFoundException($"Order {orderId} not found!");
+            }
+            // Check if order is already shipped
+            if (order.OrderStatus == SD.StatusShipped)
+            {
+                throw new InvalidOperationException("Cannot cancel orders that have already been shipped. Customer must initiate a return instead!");
+            }
+
+            // Check if the order is already cancelled or refunded
+            if(order.OrderStatus == SD.StatusCancelled || order.OrderStatus == SD.StatusRefunded)
+            {
+                throw new InvalidOperationException("This order has already been cancelled.");
+            }
+
+            // Set refund to false
+            bool refundIssued = false;
+
+            if(!string.IsNullOrEmpty(order.PaymentIntentId) && (order.OrderStatus == SD.StatusApproved || order.OrderStatus == SD.StatusProcessing))
+            {
+                try
+                {
+                    // Process Refund
+
+
+                    var options = new RefundCreateOptions
+                    {
+                        PaymentIntent = order.PaymentIntentId,
+                        Reason = RefundReasons.RequestedByCustomer
+                    };
+                    // Refund service object
+                    var service = new RefundService();
+                    Refund refund = service.Create(options);
+
+                    if(refund.Status == "succeeded" || refund.Status == "pending")
+                    {
+                        refundIssued |= true;
+                        order.OrderStatus = SD.StatusRefunded;
+                    }
+                }
+                catch (StripeException ex)
+                {
+
+                    order.OrderStatus = SD.StatusCancelled;
+                    await _db.SaveChangesAsync();
+                    throw new InvalidOperationException($"Stripe refund failed: {ex.Message}. Order has been cancelled, but refund must be processed!");
+                }
+            }
+            else
+            {
+                order.OrderStatus = SD.StatusCancelled;
+            }
+            // Save changes
+            await _db.SaveChangesAsync();
+            return refundIssued;
         }
 
         // Implement the CreateOrderAsync method to create a new order in the database
@@ -116,7 +176,14 @@ namespace WebMagazines.Business.Services
             // Apply filters based on the provided parameters
             if (!string.IsNullOrEmpty(status) && status.ToLower() != "all")
             {
+                if (status.ToLower() == "cancelled")
+                {
+                    query = query.Where(u => u.OrderStatus == SD.StatusCancelled || u.OrderStatus == SD.StatusRefunded);
+                }
+                else
+                { 
                 query = query.Where(o => o.OrderStatus.ToLower() == status.ToLower()); // Filter by status if provided
+                }
             }
             // Filter by userId if provided
             if (!string.IsNullOrEmpty(userId))
@@ -215,6 +282,7 @@ namespace WebMagazines.Business.Services
             await _db.SaveChangesAsync();
         }
 
+        // 
         public async Task<bool> VerifyStripePaymentAsync(OrderHeader orderHeader)
         {
             // Stripe Payment validation
