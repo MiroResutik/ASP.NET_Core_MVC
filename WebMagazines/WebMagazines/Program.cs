@@ -4,6 +4,7 @@ using WebMagazines.Business.Services;
 using WebMagazines.DataAccess.Data;
 using Microsoft.AspNetCore.Identity;
 using WebMagazines.Models;
+using WebMagazines.DataAccess.DbInitializer;
 
 
 
@@ -68,6 +69,11 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 // Register the ApplicationUserService with the dependency injection container
 builder.Services.AddScoped<IApplicationUserService, ApplicationUserService>();
 
+// ===================== COMMENT FOR NON PRODUCTION APPLICATION =====================
+// Uncomment this service for production ready application only
+// Register DbInitializer to seed database with roles and Admin account
+//builder.Services.AddScoped<IDbInitializer, DbInitializer>();
+
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
@@ -112,6 +118,10 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
+// ===================== COMMENT FOR NON PRODUCTION APPLICATION =====================
+// Uncomment this service for production ready application only
+//await SeedDatabase();
+
 // Configure the default route for the application, specifying the default controller and action
 app.MapControllerRoute(
     name: "default",
@@ -127,3 +137,16 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+// ===================== COMMENT FOR NON PRODUCTION APPLICATION =====================
+// Uncomment Seed the Database service for production ready application only
+/*
+async Task SeedDatabase()
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        var dbInitializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+        await dbInitializer.InitializeAsync(); // This will call the migration in DbInitializer
+    }
+}
+*/
